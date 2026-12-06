@@ -1,0 +1,8 @@
+Class,Precision,Recall,F1_Score,Support
+Defense,0.78,0.64,0.7,564
+Enzyme,0.39,0.52,0.45,301
+Receptor,0.32,0.54,0.4,151
+Structural,0.67,0.72,0.7,450
+Transport,0.35,0.2,0.26,308
+Macro_Avg,0.5,0.52,0.5,1774
+Weighted_Avg,0.57,0.56,0.55,1774
