@@ -1,0 +1,17 @@
+Regime,FamilyOverlap,Model,Acc_pct,MacroF1,MCC,Inf_ms_per_prot
+1_Random_Split,595,0) Shuffled-Label Control,21.36,0.2123,0.0171,0.54
+1_Random_Split,595,1) Biophysical-Only Baseline,52.71,0.5148,0.4109,0.04
+1_Random_Split,595,2) Zstd-AA Dict Only,54.96,0.5487,0.4413,0.04
+1_Random_Split,595,3) Zstd-Murphy10 Dict Only,57.67,0.5801,0.4754,0.04
+1_Random_Split,595,4) Dual-Zstd (AA + Murphy10) Only,60.71,0.612,0.5125,0.08
+1_Random_Split,595,5) Multi-PhysChem SVD Only,72.6,0.7299,0.6632,0.93
+1_Random_Split,595,6) Chimera-Orig (AA-SVD + Zstd-AA),71.36,0.7163,0.647,0.58
+1_Random_Split,595,7) Chimera-PhysChem (Full Hybrid),74.07,0.7435,0.6803,1.02
+2_ZeroFamilyOverlap_Strict,0,0) Shuffled-Label Control,13.0,0.1476,0.0112,0.23
+2_ZeroFamilyOverlap_Strict,0,1) Biophysical-Only Baseline,33.78,0.4075,0.3129,0.05
+2_ZeroFamilyOverlap_Strict,0,2) Zstd-AA Dict Only,22.03,0.2761,0.1572,0.04
+2_ZeroFamilyOverlap_Strict,0,3) Zstd-Murphy10 Dict Only,22.4,0.2824,0.1606,0.04
+2_ZeroFamilyOverlap_Strict,0,4) Dual-Zstd (AA + Murphy10) Only,24.99,0.3116,0.1967,0.08
+2_ZeroFamilyOverlap_Strict,0,5) Multi-PhysChem SVD Only,44.31,0.4701,0.3679,0.63
+2_ZeroFamilyOverlap_Strict,0,6) Chimera-Orig (AA-SVD + Zstd-AA),45.24,0.465,0.3713,0.27
+2_ZeroFamilyOverlap_Strict,0,7) Chimera-PhysChem (Full Hybrid),46.74,0.4839,0.3908,0.71
