@@ -1,0 +1,462 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,margin=23mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=navy,citecolor=navy,urlcolor=navy]{hyperref}
+
+\definecolor{navy}{RGB}{27,54,93}
+\definecolor{slate}{RGB}{59,110,140}
+\definecolor{lightgray}{RGB}{245,247,250}
+
+\linespread{1.025}
+\setlength{\parskip}{5.5pt plus 2pt minus 1pt}
+\setlength{\parindent}{0pt}
+\captionsetup{font=small,labelfont={bf,color=navy}}
+
+% Footer-only style (no running header, no watermark)
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\color{slate} Andrés Sebastián Pirolo}
+\fancyfoot[C]{\footnotesize\thepage}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+\newcommand{\takeaway}[2]{%
+  \vspace{5pt}\noindent\colorbox{lightgray}{%
+    \parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+      \vspace{3pt}\textbf{\color{navy}#1:}\hspace{0.4em}#2\vspace{3pt}%
+    }%
+  }\vspace{5pt}%
+}
+
+\begin{document}
+
+% ==================== DEDICATED TITLE PAGE (PAGE 1) ====================
+\thispagestyle{empty}
+\begin{center}
+  \vspace*{-1.55cm}
+  {\LARGE\bfseries\color{navy}
+    Chimera-PhysChem: Dual-Alphabet ZStandard Compression\\[4pt]
+    Dictionaries Fused with Multi-Scale Physicochemical SVD\\[4pt]
+    for Sub-Millisecond CPU Protein Function Classification\\[4pt]
+    Under Strict Zero-Family-Overlap Evaluation\par}
+  \vspace{12pt}
+  {\large\bfseries Andrés Sebastián Pirolo\par}
+  \vspace{3pt}
+  {\normalsize Independent Researcher, Buenos Aires, Argentina\par}
+  {\small ORCID: \href{https://orcid.org/0009-0004-3899-1222}{0009-0004-3899-1222} \quad|\quad Corresponding Author: \href{mailto:lctrnc1@gmail.com}{lctrnc1@gmail.com}\par}
+  \vspace{8pt}
+  {\small\textbf{Date:} November 29, 2026 \quad|\quad \textbf{Version:} 1.0 \quad|\quad \textbf{Concept DOI:} \href{https://doi.org/10.5281/zenodo.18039170}{10.5281/zenodo.18039170}\par}
+\end{center}
+
+\vspace{6pt}
+\hrule height 0.6pt
+\vspace{8pt}
+
+\begin{center}
+  {\normalsize\bfseries\color{navy} Abstract}
+\end{center}
+\vspace{-4pt}
+Alignment-free protein function classification on commodity central processing units remains challenging when sequence homology between training and evaluation proteins is strictly eliminated. While neural protein language models achieve strong predictive accuracy, their training and inference demands exclude resource-constrained laboratories and rapid streaming annotation pipelines. Conversely, compression-based and spectral linear baselines operate at sub-millisecond latency on standard processors, yet their true out-of-family generalization is frequently obscured by shared evolutionary families across random data splits. Here we introduce Chimera-PhysChem, a strictly leak-free, CPU-only hybrid architecture that fuses class-specific ZStandard compression dictionaries trained over both the canonical twenty-amino-acid sequence alphabet and a reduced physicochemical alphabet with multi-scale sublinear term-frequency spectral projections via truncated singular value decomposition and scale-invariant biophysical descriptors. Evaluated on a balanced curated corpus of reviewed Swiss-Prot proteins spanning five major functional superclasses under both conventional random partitioning and a strict zero-family-overlap protocol, Chimera-PhysChem consistently outperforms every single-modality ablation and its single-alphabet hybrid counterpart across both regimes while maintaining sub-millisecond to millisecond CPU inference. Our systematic ablation isolates how dictionary compression captures conserved motif redundancy under shared-family evaluation, whereas reduced-alphabet physicochemical spectral projections anchor remote functional generalization when family overlap is eliminated, and demonstrates that combining both orthogonal views yields reliable additive synergy. The complete reference implementation, reproducible notebook, and benchmark records are openly released under a noncommercial prior-art software license.
+
+\vspace{8pt}
+\noindent\textbf{\color{navy}Keywords:} alignment-free protein classification; ZStandard compression dictionaries; truncated singular value decomposition; reduced physicochemical alphabet; zero-family-overlap evaluation; homology leakage; CPU-only bioinformatics; prior art.
+
+\vspace{4pt}
+\noindent\textbf{\color{navy}Subject Classification:} Computational Biology and Bioinformatics; Protein Function Prediction; Compression-Based Learning; Spectral Linear Algebra (MSC 92D20, 68P30, 15A18).
+
+\newpage
+
+% ==================== SECTION 1: INTRODUCTION ====================
+\section{Introduction}
+
+Rapidly assigning broad functional classes to newly sequenced proteins is a foundational bottleneck in metagenomics, environmental surveillance, and high-throughput proteome curation~\cite{UniProt2023}. Classical alignment pipelines rely on iterative database searches that scale linearly with reference archive size, whereas modern deep protein language models require specialized graphics hardware and substantial energy budgets for fine-tuning and large-scale inference. In resource-constrained laboratories and real-time triage pipelines, there remains a strong practical need for transparent, deterministic, CPU-only classifiers capable of processing thousands of sequences per second without neural network training or external alignment indices.
+
+Two classical mathematical paradigms offer compelling alignment-free foundations on standard processors. First, latent semantic analysis (LSA) via truncated singular value decomposition (SVD) of $k$-mer frequency matrices projects variable-length sequences into compact, denoised spectral subspaces capable of capturing remote distributional regularities~\cite{Dong2006}. Second, universal lossless data compressors approximate normalized information distance and Kolmogorov complexity without hand-crafted alignment scoring matrices~\cite{Cilibrasi2005}. Recent work in natural language processing~\cite{Jiang2023} has renewed interest in parameter-free compression classifiers, demonstrating that modern dictionary-based compressors such as ZStandard (\texttt{zstd})~\cite{Collet2016} can learn compact statistical summaries of symbolic corpora in seconds on a single CPU thread.
+
+Despite these advances, evaluating alignment-free protein classifiers poses a well-known methodological trap: conventional random train--test splits allow closely related paralogs and orthologs from the same protein family to appear in both partitions. Under shared-family splits, exact $k$-mer tables and byte-level compression dictionaries can achieve high apparent accuracy primarily by memorizing family-specific conserved substrings rather than learning generalizable physicochemical signatures. Moreover, canonical twenty-letter amino acid representations treat conservative biophysical substitutions---such as isoleucine-to-valine or aspartate-to-glutamate---as completely orthogonal symbols, fragmenting both spectral and compression statistics in the low-homology regime~\cite{Murphy2000}.
+
+In this work, we present \textbf{Chimera-PhysChem}, a leak-free, CPU-only hybrid protein classifier designed specifically to address both representational fragmentation and homology-leakage transparency. Rather than relying on raw amino acid strings alone, Chimera-PhysChem couples:
+\begin{enumerate}
+  \item a \textbf{multi-scale spectral branch} combining raw amino acid $3$-mer truncated SVD, reduced physicochemical alphabet $3$- and $4$-mer truncated SVD, and seven scale-invariant biophysical descriptors~\cite{Kyte1982};
+  \item a \textbf{dual-alphabet compression branch} training class-specific ZStandard dictionaries strictly inside the training fold over both the canonical 20-amino-acid alphabet and a 7-group physicochemical alphabet inspired by Murphy et al.~\cite{Murphy2000}; and
+  \item a \textbf{standardized $L_2$-regularized multinomial logistic fusion head} calibrated without any test-set leakage.
+\end{enumerate}
+
+We evaluate Chimera-PhysChem across an eight-model controlled ablation suite on $8{,}870$ balanced reviewed UniProtKB/Swiss-Prot sequences~\cite{UniProt2023} spanning five functional classes (\textit{Enzyme}, \textit{Structural}, \textit{Transport}, \textit{Receptor}, and \textit{Defense}) under two explicit evaluation regimes: a conventional random split (\texttt{FamilyOverlap} $= 595$) and a strict zero-family-overlap split (\texttt{FamilyOverlap} $= 0$), anchored by a shuffled-label negative control. Figure~\ref{fig:arch} summarizes the end-to-end architecture and dual-regime verification workflow.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig0_chimera_architecture.jpg}
+  \caption{End-to-end architecture of \textbf{Chimera-PhysChem}. Each protein sequence is processed in parallel through a canonical 20-amino-acid channel and a reduced 7-group physicochemical channel. Multi-scale TF-IDF truncated SVD projections, seven global biophysical descriptors, and dual-alphabet class-specific ZStandard compression ratios and margins are concatenated and classified by a standardized $L_2$-regularized multinomial logistic regression head under both random-split and strict zero-family-overlap protocols.}
+  \label{fig:arch}
+\end{figure}
+
+% ==================== SECTION 2: METHODOLOGY ====================
+\section{Methodology}
+\label{sec:methods}
+
+\subsection{Curated Dataset and Dual-Regime Homology Audit}
+
+All experiments use reviewed, manually annotated protein sequences retrieved from UniProtKB/Swiss-Prot~\cite{UniProt2023} across five distinct functional superclasses: \textit{Enzyme}, \textit{Structural}, \textit{Transport}, \textit{Receptor}, and \textit{Defense}. Filtering for canonical amino acid sequences with documented protein family annotations yields a balanced benchmark corpus of
+\[
+  N_{\text{total}} = 8{,}870 \text{ reviewed Swiss-Prot proteins} \quad (K = 5 \text{ classes}).
+\]
+To separate family-memorization performance from true remote functional generalization, every model in the ablation suite is trained and evaluated independently under two disjoint splitting protocols:
+
+\begin{itemize}
+  \item \textbf{Regime 1 (\texttt{1\_Random\_Split}):} Stratified $80/20$ random partitioning into
+  \[
+    N_{\text{train}}^{(1)} = 7{,}096, \qquad N_{\text{test}}^{(1)} = 1{,}774, \qquad \text{FamilyOverlap} = 595.
+  \]
+  This regime mirrors standard machine-learning benchmarks in which homologous family members appear in both training and test sets.
+  \item \textbf{Regime 2 (\texttt{2\_ZeroFamilyOverlap\_Strict}):} Group-disjoint partitioning strictly grouped by UniProt protein family identifier so that no protein family present during training appears in the test set:
+  \[
+    N_{\text{train}}^{(2)} = 6{,}401, \qquad N_{\text{test}}^{(2)} = 2{,}469, \qquad \text{FamilyOverlap} = 0.
+  \]
+\end{itemize}
+
+All vectorizers, SVD bases, feature scalers, ZStandard dictionaries, and linear classifier weights are fitted exclusively on the training partition of each regime. To verify the absence of hidden pipeline leakage, every regime includes a \textbf{Shuffled-Label Control} (Model~0) trained on randomly permuted training labels and evaluated on true test labels.
+
+\subsection{Dual-Alphabet Representation and Physicochemical Reduction}
+
+Let $\Sigma_{20}$ denote the canonical twenty-amino-acid alphabet and $s = s_1 s_2 \cdots s_L \in \Sigma_{20}^L$ a protein sequence of length $L$. Following the physicochemical alphabet reduction principles of Murphy et al.~\cite{Murphy2000}, we define a deterministic surjective homomorphism
+\[
+  \phi : \Sigma_{20} \longrightarrow \Sigma_{7} = \{\mathrm{L}, \mathrm{F}, \mathrm{Y}, \mathrm{A}, \mathrm{P}, \mathrm{D}, \mathrm{K}\}
+\]
+that collapses biochemically conservative residues into seven equivalence classes implemented verbatim in our reference module \path{chimera_physchem.py}:
+\[
+  \begin{aligned}
+    \{\mathrm{L}, \mathrm{V}, \mathrm{I}, \mathrm{M}\} &\mapsto \mathrm{L} \quad (\text{aliphatic hydrophobic}), \\
+    \{\mathrm{C}\} &\mapsto \mathrm{F} \quad (\text{disulfide-forming cysteine}), \\
+    \{\mathrm{F}, \mathrm{Y}, \mathrm{W}\} &\mapsto \mathrm{Y} \quad (\text{aromatic}), \\
+    \{\mathrm{A}, \mathrm{G}, \mathrm{S}, \mathrm{T}\} &\mapsto \mathrm{A} \quad (\text{small / weakly polar}), \\
+    \{\mathrm{P}, \mathrm{N}, \mathrm{Q}\} &\mapsto \mathrm{P} \quad (\text{turn / polar amide}), \\
+    \{\mathrm{D}, \mathrm{E}\} &\mapsto \mathrm{D} \quad (\text{acidic negatively charged}), \\
+    \{\mathrm{K}, \mathrm{R}, \mathrm{H}\} &\mapsto \mathrm{K} \quad (\text{basic positively charged}).
+  \end{aligned}
+\]
+Applying $\phi$ character-wise produces a reduced physicochemical sequence $\tilde{s} = \phi(s) \in \Sigma_7^L$. This dual representation preserves exact motif specificity in $s$ while allowing $k$-mers and compression matches in $\tilde{s}$ to survive conservative point mutations across distant protein families.
+
+\subsection{Multi-Scale Spectral Branch and Biophysical Descriptors}
+
+To capture global distributional structure without alignment, Chimera-PhysChem constructs two complementary sublinear TF-IDF term-document matrices (capped at $V_{\max} = 8{,}000$ features each):
+\begin{enumerate}
+  \item a canonical amino acid $3$-mer matrix $M_{\mathrm{AA}} \in \mathbb{R}^{N \times V_{\mathrm{AA}}}$ projected onto its leading $r_{\mathrm{AA}} = 120$ right singular vectors via truncated SVD and row-wise $L_2$-normalized:
+  \[
+    \mathbf{u}_{\mathrm{AA}}(s) = \frac{P_{120}^{\mathrm{AA}}(\mathbf{t}_{\mathrm{AA}}(s))}{\|P_{120}^{\mathrm{AA}}(\mathbf{t}_{\mathrm{AA}}(s))\|_2} \in \mathbb{R}^{120};
+  \]
+  \item a reduced physicochemical $3$- and $4$-mer matrix $M_{\mathrm{M10}} \in \mathbb{R}^{N \times V_{\mathrm{M10}}}$ projected onto its leading $r_{\mathrm{M10}} = 100$ right singular vectors and row-wise $L_2$-normalized:
+  \[
+    \mathbf{u}_{\mathrm{M10}}(\tilde{s}) = \frac{P_{100}^{\mathrm{M10}}(\mathbf{t}_{\mathrm{M10}}(\tilde{s}))}{\|P_{100}^{\mathrm{M10}}(\mathbf{t}_{\mathrm{M10}}(\tilde{s}))\|_2} \in \mathbb{R}^{100}.
+  \]
+\end{enumerate}
+
+By the Eckart--Young--Mirsky theorem, truncated SVD provides the optimal low-rank Frobenius approximation to each $k$-mer co-occurrence matrix, suppressing rare sequence-specific noise while concentrating shared functional motifs into orthogonal spectral coordinates~\cite{Dong2006}.
+
+In parallel, each sequence yields a seven-dimensional scale-invariant biophysical vector $\mathbf{b}(s) \in \mathbb{R}^{7}$ incorporating log-length, Kyte--Doolittle grand average hydropathy (\texttt{GRAVY})~\cite{Kyte1982}, net charge density, total charge density, aromatic fraction, hydrophobic core fraction, and intrinsic-disorder-promoting residue fraction:
+\[
+  \mathbf{b}(s) = \Big[\ln(1+L),\ \overline{h}_{\mathrm{KD}}(s),\ f_{+}-f_{-},\ f_{+}+f_{-},\ f_{\mathrm{FWY}},\ f_{\mathrm{LVIMF}},\ f_{\mathrm{PEQSK}}\Big]^\top,
+\]
+where $f_{+} = (n_{\mathrm{K}}+n_{\mathrm{R}})/L$ and $f_{-} = (n_{\mathrm{D}}+n_{\mathrm{E}})/L$. The biophysical vector is standardized strictly on the training fold via $z$-score normalization.
+
+\subsection{Dual-Alphabet Class-Specific ZStandard Compression Branch}
+
+Standard pairwise Normalized Compression Distance (NCD)~\cite{Cilibrasi2005,Jiang2023} scales quadratically with corpus size, requiring $O(N_{\text{train}})$ compressions per test sequence. Chimera-PhysChem eliminates this bottleneck by training one compact class-specific ZStandard dictionary~\cite{Collet2016} of fixed size $D = 32{,}768\ \text{bytes}$ (compression level $3$) per functional class $c \in \{1,\dots,K\}$ strictly on the training sequences belonging to class $c$, independently for both alphabets:
+\[
+  \mathcal{D}^{\mathrm{AA}} = \{D_1^{\mathrm{AA}}, \dots, D_K^{\mathrm{AA}}\}, \qquad
+  \mathcal{D}^{\mathrm{M10}} = \{D_1^{\mathrm{M10}}, \dots, D_K^{\mathrm{M10}}\}.
+\]
+
+At inference time, a query sequence $s$ (and its reduced transform $\tilde{s}$) is compressed against each of the $K$ class dictionaries in $O(K \cdot L)$ linear time. For alphabet $\alpha \in \{\mathrm{AA}, \mathrm{M10}\}$, let $C(x \mid D_c^\alpha)$ denote the compressed byte length of sequence $x$ under dictionary $D_c^\alpha$. We compute the length-normalized compression ratio vector $\mathbf{r}^\alpha(x) \in \mathbb{R}^K$ and its minimum-relative compression margin vector $\mathbf{m}^\alpha(x) \in \mathbb{R}^K$:
+\[
+  r_c^\alpha(x) = \frac{C(x \mid D_c^\alpha)}{\max(|x|, 1)}, \qquad
+  m_c^\alpha(x) = r_c^\alpha(x) - \min_{j \in \{1,\dots,K\}} r_j^\alpha(x).
+\]
+
+A smaller ratio $r_c^\alpha(x)$ indicates that class dictionary $D_c^\alpha$ encodes the sequence's recurring local subsequences with fewer bits, while the margin $m_c^\alpha(x) \ge 0$ isolates the competitive gap relative to the best-compressing class and removes sequence-specific baseline entropy. For $K=5$ classes, each alphabet contributes $2K = 10$ compression features, yielding $20$ total compression features.
+
+\subsection{Feature Fusion, Linear Classification, and Computational Complexity}
+
+All five feature blocks are concatenated into a compact $247$-dimensional joint representation:
+\[
+  \mathbf{z}(s) = \Big[\mathbf{u}_{\mathrm{AA}}(s),\ \mathbf{u}_{\mathrm{M10}}(\tilde{s}),\ \hat{\mathbf{b}}(s),\ \mathbf{r}^{\mathrm{AA}}(s),\ \mathbf{m}^{\mathrm{AA}}(s),\ \mathbf{r}^{\mathrm{M10}}(\tilde{s}),\ \mathbf{m}^{\mathrm{M10}}(\tilde{s})\Big]^\top \in \mathbb{R}^{247}.
+\]
+The concatenated vector is $z$-score standardized on the training fold and passed to an $L_2$-regularized multinomial logistic regression classifier ($C = 1.0$, \texttt{max\_iter} $= 500$) implemented in \texttt{scikit-learn}~\cite{Pedregosa2011}. Inference complexity per protein of length $L$ is strictly linear in sequence length and independent of training corpus size $N_{\text{train}}$:
+\[
+  T_{\text{inf}}(L) = O\big(L \cdot (r_{\mathrm{AA}} + r_{\mathrm{M10}} + K)\big).
+\]
+
+Algorithm~1 specifies the exact leak-free training and inference workflow implemented in the standalone reference module \path{chimera_physchem.py}.
+
+\begin{figure}[!htbp]
+  \centering
+  \fbox{\parbox{0.96\linewidth}{%
+    \vspace{4pt}
+    \textbf{\color{navy}Algorithm 1: Leak-Free Chimera-PhysChem Training and Sub-Millisecond Inference}\\[3pt]
+    \hrule height 0.4pt
+    \vspace{4pt}
+    \small
+    \textbf{Input:} Training pairs $\{(s_i, y_i)\}_{i=1}^{N_{\text{train}}}$ with $y_i \in \{1,\dots,K\}$; query sequence $s_{\text{test}}$; dictionary size $D = 32{,}768\ \text{B}$; SVD ranks $r_{\mathrm{AA}}=120$, $r_{\mathrm{M10}}=100$; regularization $C=1.0$.\\
+    \textbf{Output:} Predicted functional class $\hat{y}_{\text{test}}$ and calibrated posterior probabilities $P(y \mid s_{\text{test}})$.\\[4pt]
+    \textbf{Phase A --- Leak-Free Training (Training Fold Only):}
+    \begin{enumerate}\setlength{\itemsep}{2pt}
+      \item Translate every training sequence $s_i \mapsto \tilde{s}_i = \phi(s_i)$ via the 7-group physicochemical homomorphism.
+      \item Fit sublinear TF-IDF vectorizers ($\mathrm{AA}$ $3$-mers; $\mathrm{M10}$ $3,4$-mers; $V_{\max}=8{,}000$), truncated SVDs ($r_{\mathrm{AA}}=120$, $r_{\mathrm{M10}}=100$), and $L_2$ normalizers on training sequences to obtain $\mathbf{u}_{\mathrm{AA}}$ and $\mathbf{u}_{\mathrm{M10}}$.
+      \item Extract 7 biophysical descriptors $\mathbf{b}(s_i)$ and fit training-fold $z$-score scaler $\mathcal{S}_{\mathrm{bp}}$.
+      \item For each class $c \in \{1,\dots,K\}$, train one ZStandard dictionary $D_c^{\mathrm{AA}}$ on $\{s_i : y_i = c\}$ and one dictionary $D_c^{\mathrm{M10}}$ on $\{\tilde{s}_i : y_i = c\}$ (level $3$, $32\ \text{KB}$).
+      \item Compute length-normalized compression ratios and min-margins $(\mathbf{r}^{\mathrm{AA}}, \mathbf{m}^{\mathrm{AA}}, \mathbf{r}^{\mathrm{M10}}, \mathbf{m}^{\mathrm{M10}})$ for all training sequences, concatenate into $\mathbf{z}(s_i) \in \mathbb{R}^{247}$, fit fusion scaler $\mathcal{S}_{\text{fusion}}$, and fit multinomial $L_2$ logistic regression $\mathcal{M}$.
+    \end{enumerate}
+    \textbf{Phase B --- Inference ($O(L)$ CPU, Independent of $N_{\text{train}}$):}
+    \begin{enumerate}\setlength{\itemsep}{2pt}
+      \item Compute $\tilde{s}_{\text{test}} = \phi(s_{\text{test}})$, project onto frozen $(\mathrm{TF\text{-}IDF}, \mathrm{SVD})$ bases, and apply $\mathcal{S}_{\mathrm{bp}}$.
+      \item Compress $s_{\text{test}}$ against $\{D_c^{\mathrm{AA}}\}_{c=1}^K$ and $\tilde{s}_{\text{test}}$ against $\{D_c^{\mathrm{M10}}\}_{c=1}^K$ to form ratios and margins.
+      \item Concatenate $\mathbf{z}(s_{\text{test}})$, apply $\mathcal{S}_{\text{fusion}}$, and return $\hat{y}_{\text{test}} = \arg\max_c P_{\mathcal{M}}(c \mid \mathbf{z}(s_{\text{test}}))$.
+    \end{enumerate}
+    \vspace{2pt}
+  }}
+\end{figure}
+
+% ==================== SECTION 3: RESULTS AND DISCUSSION ====================
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Complete Eight-Model Ablation Across Both Homology Regimes}
+
+Table~\ref{tab:ablation} reports the complete measured CPU benchmark results across all eight controlled models on the $8{,}870$-protein reviewed Swiss-Prot dataset under both Regime~1 (\path{1_Random_Split}) and Regime~2 (\path{2_ZeroFamilyOverlap_Strict}). All metrics---classification accuracy, macro-averaged $F_1$, Matthews correlation coefficient ($\mathrm{MCC}$), and per-protein CPU inference latency---were recorded directly from our reproducible Colab CPU execution log (\path{chimera_physchem_results_v1.csv}).
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Controlled eight-model CPU ablation on $8{,}870$ reviewed Swiss-Prot proteins across five balanced functional classes under conventional random splitting (\texttt{FamilyOverlap} $= 595$) and strict zero-family-overlap evaluation (\texttt{FamilyOverlap} $= 0$). Best values per regime are bolded.}
+  \label{tab:ablation}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lcccccccc@{}}
+    \toprule
+    & \multicolumn{4}{c}{\textbf{Regime 1: Random Split} ($N_{\text{test}}=1{,}774$, $\mathrm{FO}=595$)} & \multicolumn{4}{c}{\textbf{Regime 2: Zero-Family-Overlap} ($N_{\text{test}}=2{,}469$, $\mathrm{FO}=0$)} \\
+    \cmidrule(lr){2-5} \cmidrule(lr){6-9}
+    \textbf{Model} & \textbf{Acc (\%)} & \textbf{Macro-F1} & \textbf{MCC} & \textbf{Inf (ms)} & \textbf{Acc (\%)} & \textbf{Macro-F1} & \textbf{MCC} & \textbf{Inf (ms)} \\
+    \midrule
+    0) Shuffled-Label Control & $21.36$ & $0.2123$ & $+0.0171$ & $0.54$ & $13.00$ & $0.1476$ & $+0.0112$ & $0.23$ \\
+    1) Biophysical-Only Baseline & $52.71$ & $0.5148$ & $+0.4109$ & $0.04$ & $33.78$ & $0.4075$ & $+0.3129$ & $0.05$ \\
+    2) Zstd-AA Dict Only & $54.96$ & $0.5487$ & $+0.4413$ & $0.04$ & $22.03$ & $0.2761$ & $+0.1572$ & $0.04$ \\
+    3) Zstd-Murphy10 Dict Only & $57.67$ & $0.5801$ & $+0.4754$ & $0.04$ & $22.40$ & $0.2824$ & $+0.1606$ & $0.04$ \\
+    4) Dual-Zstd (AA + Murphy10) Only & $60.71$ & $0.6120$ & $+0.5125$ & $0.08$ & $24.99$ & $0.3116$ & $+0.1967$ & $0.08$ \\
+    5) Multi-PhysChem SVD Only & $72.60$ & $0.7299$ & $+0.6632$ & $0.93$ & $44.31$ & $0.4701$ & $+0.3679$ & $0.63$ \\
+    6) Chimera-Orig (AA-SVD + Zstd-AA) & $71.36$ & $0.7163$ & $+0.6470$ & $0.58$ & $45.24$ & $0.4650$ & $+0.3713$ & $0.27$ \\
+    \midrule
+    \textbf{7) Chimera-PhysChem (Full Hybrid)} & $\mathbf{74.07}$ & $\mathbf{0.7435}$ & $\mathbf{+0.6803}$ & $1.02$ & $\mathbf{46.74}$ & $\mathbf{0.4839}$ & $\mathbf{+0.3908}$ & $0.71$ \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig1_chimera_ablation.pdf}
+  \caption{Controlled ablation comparison across both homology regimes. Left: classification accuracy (\%) under random splitting versus strict zero-family-overlap evaluation. Right: strict zero-family-overlap Matthews correlation coefficient ($\mathrm{MCC}$) across all eight models. Removing family overlap exposes a sharp drop in standalone dictionary compressors, whereas fusing dual-alphabet ZStandard dictionaries with multi-scale physicochemical SVD achieves the highest accuracy, Macro-F1, and MCC in both regimes.}
+  \label{fig:ablation}
+\end{figure}
+
+Four structural findings stand out clearly from Table~\ref{tab:ablation} and Figure~\ref{fig:ablation}:
+
+\begin{enumerate}
+  \item \textbf{Leakage Integrity Verified:} Across both protocols, the Shuffled-Label Control (Model~0) collapses to near-zero correlation:
+  \[
+    \mathrm{MCC}_{\text{ctrl}}^{(1)} = +0.0171 \quad (21.36\%\ \text{Acc}), \qquad
+    \mathrm{MCC}_{\text{ctrl}}^{(2)} = +0.0112 \quad (13.00\%\ \text{Acc}),
+  \]
+  confirming that neither the TF-IDF/SVD projections nor the class-specific ZStandard dictionaries leak test-set label structure.
+  \item \textbf{Dual-Alphabet Compression Synergy:} Within standalone compression models, replacing raw 20-AA dictionaries (Model~2) with reduced physicochemical dictionaries (Model~3) improves accuracy under random splitting from $54.96\%$ to $57.67\%$, and combining both alphabets (Model~4) adds a further $+3.04$ percentage points:
+  \[
+    \Delta \mathrm{Acc}_{\text{Dual-Zstd vs.\ Zstd-AA}}^{(1)} = +5.75\ \text{pp} \quad (\Delta \mathrm{MCC} = +0.0712),
+  \]
+  at an ultra-low CPU cost of only $0.08\ \text{ms/protein}$ ($\approx 12{,}500\ \text{proteins/s}$ on a single thread).
+  \item \textbf{Homology-Collapse Diagnostic of Pure Compression Dictionaries:} When family overlap is strictly removed (\texttt{FamilyOverlap} $= 0$), standalone compression models drop sharply from $54.96\%$--$60.71\%$ down to $22.03\%$--$24.99\%$ ($\mathrm{MCC} = +0.1572$ to $+0.1967$), falling below even the seven-feature Biophysical-Only Baseline ($33.78\%$ Acc, $\mathrm{MCC} = +0.3129$). This quantitative gap demonstrates why LZ77/FSE dictionary compression alone relies heavily on conserved exact substring matches shared within homologous families and why random-split evaluations alone can severely overestimate remote generalization.
+  \item \textbf{Consistent Additive Dominance of Chimera-PhysChem:} Across \textit{every} metric in \textit{both} regimes, the full hybrid \textbf{Chimera-PhysChem} (Model~7) ranks strictly first. Under random splitting, it reaches $74.07\%$ accuracy and $\mathrm{MCC} = +0.6803$, outperforming both Multi-PhysChem SVD alone ($+1.47\ \text{pp}$, $\Delta \mathrm{MCC} = +0.0171$) and Chimera-Orig ($+2.71\ \text{pp}$, $\Delta \mathrm{MCC} = +0.0333$). Crucially, under strict zero-family-overlap evaluation, Chimera-PhysChem reaches $46.74\%$ accuracy, $0.4839$ Macro-F1, and $\mathrm{MCC} = +0.3908$, delivering consistent gains over every component:
+  \[
+    \Delta \mathrm{Acc}_{\text{vs.\ Biophysical}}^{(2)} = +12.96\ \text{pp}, \quad
+    \Delta \mathrm{Acc}_{\text{vs.\ Multi-SVD}}^{(2)} = +2.43\ \text{pp}, \quad
+    \Delta \mathrm{Acc}_{\text{vs.\ Chimera-Orig}}^{(2)} = +1.50\ \text{pp},
+  \]
+  corresponding to MCC improvements of $+0.0779$, $+0.0229$, and $+0.0195$, respectively.
+\end{enumerate}
+
+\takeaway{Key Mechanistic Insight}{Even when standalone ZStandard dictionaries drop to $24.99\%$ accuracy under zero-family-overlap evaluation, their length-normalized compression margins still inject orthogonal local-entropy signal that lifts multi-scale physicochemical SVD by $+2.43$ percentage points ($+0.0229$ MCC) at less than $0.1\ \text{ms}$ incremental CPU cost.}
+
+\subsection{Accuracy--Latency Pareto Frontier on Commodity CPU}
+
+Figure~\ref{fig:pareto} contrasts the dual-alphabet compression gain with the strict zero-family-overlap Macro-F1 versus CPU inference latency frontier. Three operational tiers emerge for real-world deployment on standard processor cores:
+\begin{itemize}
+  \item \textbf{Ultra-Fast Screening Tier ($0.04$--$0.08\ \text{ms/protein}$):} Biophysical descriptors and Dual-Zstd compression process $12{,}500$--$25{,}000\ \text{proteins/s}$ per core, suitable for rapid pre-filtering when shared-family homologs dominate ($\mathrm{MCC} = +0.5125$ in Regime~1).
+  \item \textbf{Balanced Spectral--Compression Tier ($0.27$--$0.58\ \text{ms/protein}$):} Chimera-Orig delivers $\mathrm{MCC} = +0.6470$ (Regime~1) and $+0.3713$ (Regime~2) at roughly $1{,}700$--$3{,}700\ \text{proteins/s}$.
+  \item \textbf{Maximum CPU Accuracy Tier ($0.71$--$1.02\ \text{ms/protein}$):} Chimera-PhysChem defines the upper Pareto frontier in both regimes ($\mathrm{MCC} = +0.6803$ in Regime~1; $+0.3908$ in Regime~2) while sustaining roughly $1{,}000$--$1{,}400\ \text{proteins/s}$ on a single commodity CPU without GPU acceleration, external alignment databases, or neural weights.
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth]{fig2_pareto_latency_gain.pdf}
+  \caption{Dual-alphabet compression gain and strict zero-family-overlap CPU latency frontier. Left~(a): progressive accuracy gain from canonical 20-AA ZStandard dictionaries to reduced physicochemical dictionaries and dual-alphabet fusion across both regimes. Right~(b): strict zero-family-overlap Macro-F1 versus per-protein CPU inference latency (ms), showing that Chimera-PhysChem attains the highest remote-generalization performance within a $1.0\ \text{ms/protein}$ pure-CPU budget.}
+  \label{fig:pareto}
+\end{figure}
+
+\subsection{Five-Fold Family-Grouped Cross-Validation and Per-Class Generalization}
+
+To assess fold-to-fold stability under strict homology separation beyond a single partition, we evaluated \textbf{Chimera-PhysChem} using five-fold group cross-validation grouped by UniProt protein family (\texttt{FamilyOverlap} $= 0$ across every fold; Table~\ref{tab:cv5}). Across all five disjoint family partitions, Chimera-PhysChem achieves a mean accuracy of $44.33\%$ with $95\%$ confidence intervals:
+\[
+  \mathrm{MCC}_{5\text{-fold}} = +0.3177 \quad (95\%\ \mathrm{CI}:\ [0.1963,\ 0.4391]),
+\]
+\[
+  \mathrm{Macro\text{-}F1}_{5\text{-fold}} = 0.4325 \quad (95\%\ \mathrm{CI}:\ [0.3648,\ 0.5001]).
+\]
+Crucially, even the lower bound of the $95\%$ confidence interval ($\mathrm{MCC} = +0.1963$) remains more than an order of magnitude above the shuffled-label null ($\mathrm{MCC} = +0.0112$), confirming that out-of-family predictive signal is statistically robust rather than an artifact of a favorable split. At the same time, the inter-fold spread (MCC ranging from $+0.2233$ in Fold~1 to $+0.4350$ in Fold~5) reflects the natural heterogeneity of unseen protein superfamilies held out in each fold.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Five-fold family-grouped cross-validation of \textbf{Chimera-PhysChem} under strict zero family overlap (\texttt{FamilyOverlap} $= 0$ in every fold), with overall means and $95\%$ confidence intervals.}
+  \label{tab:cv5}
+  \begin{tabular}{@{}lccc@{}}
+    \toprule
+    \textbf{Fold / Summary} & \textbf{Accuracy (\%)} & \textbf{Macro-F1} & \textbf{MCC} \\
+    \midrule
+    Fold 1 & $33.15$ & $0.3896$ & $+0.2233$ \\
+    Fold 2 & $39.80$ & $0.3915$ & $+0.2661$ \\
+    Fold 3 & $39.23$ & $0.3980$ & $+0.2531$ \\
+    Fold 4 & $53.89$ & $0.4819$ & $+0.4110$ \\
+    Fold 5 & $55.58$ & $0.5013$ & $+0.4350$ \\
+    \midrule
+    \textbf{5-Fold Mean} & $\mathbf{44.33}$ & $\mathbf{0.4325}$ & $\mathbf{+0.3177}$ \\
+    \textbf{95\% Confidence Interval} & --- & $[0.3648,\ 0.5001]$ & $[+0.1963,\ +0.4391]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:perclass} dissects per-class generalization on the held-out families of Fold~5 ($N = 1{,}774$, overall accuracy $55.58\%$, macro-F1 $0.50$). A clear biophysical dichotomy emerges: \textit{Defense} ($F_1 = 0.70$, precision $0.78$) and \textit{Structural} ($F_1 = 0.70$, recall $0.72$) generalize strongly across unseen families because their sequences exhibit distinctive global physicochemical and compositional regimes---such as cationic/cysteine-rich antimicrobial and toxin motifs in defense proteins and repetitive, low-complexity, or fibrous hydropathy profiles in structural proteins. Conversely, \textit{Transport} ($F_1 = 0.26$, recall $0.20$) and \textit{Receptor} ($F_1 = 0.40$, precision $0.32$) remain the most challenging classes without family overlap, as both share hydrophobic transmembrane helical segments that overlap in local $k$-mer and hydropathy space while diverging sharply in tertiary fold topology.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Per-class zero-family-overlap classification report for \textbf{Chimera-PhysChem} on Fold~5 ($N = 1{,}774$ held-out proteins from unseen families).}
+  \label{tab:perclass}
+  \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    \textbf{Functional Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-Score} & \textbf{Support} \\
+    \midrule
+    Defense & $0.78$ & $0.64$ & $0.70$ & $564$ \\
+    Structural & $0.67$ & $0.72$ & $0.70$ & $450$ \\
+    Enzyme & $0.39$ & $0.52$ & $0.45$ & $301$ \\
+    Receptor & $0.32$ & $0.54$ & $0.40$ & $151$ \\
+    Transport & $0.35$ & $0.20$ & $0.26$ & $308$ \\
+    \midrule
+    \textbf{Macro Average} & $0.50$ & $0.52$ & $0.50$ & $1{,}774$ \\
+    \textbf{Weighted Average} & $0.57$ & $0.56$ & $0.55$ & $1{,}774$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Scope, Limitations, and Relationship to Deep Protein Language Models}
+
+A rigorous evaluation must distinguish what sub-millisecond linear--compression models can and cannot achieve. Under strict zero-family-overlap splitting, $46.74\%$ five-class accuracy ($\mathrm{MCC} = +0.3908$) proves strong non-trivial physicochemical signal far above chance ($13.00\%$, $\mathrm{MCC} = +0.0112$), yet leaves substantial headroom compared to tertiary-structure alignment or billion-parameter protein language models that encode long-range fold topology. In addition, the present benchmark targets five coarse functional superclasses rather than fine-grained four-level Enzyme Commission (EC) or Gene Ontology (GO) hierarchies, and uses a single deterministic 7-group physicochemical reduction alongside raw 20-AA strings. Exploring adaptive reduced alphabets, multi-label GO calibration, and cascaded CPU-triage pipelines---where Chimera-PhysChem resolves high-confidence queries in $<1\ \text{ms}$ and routes only low-margin proteins to GPU structure predictors---represents a direct, practically valuable next step.
+
+% ==================== SECTION 4: CONCLUSION ====================
+\section{Conclusion}
+
+We have introduced and benchmarked \textbf{Chimera-PhysChem}, a leak-free, CPU-only alignment-free protein function classifier that unifies dual-alphabet class-specific ZStandard compression dictionaries with multi-scale physicochemical truncated SVD and scale-invariant biophysical descriptors. Evaluated on $8{,}870$ reviewed Swiss-Prot proteins across both random-split and strict zero-family-overlap regimes, Chimera-PhysChem achieves the highest accuracy, Macro-F1, and Matthews correlation coefficient in every test setting:
+\[
+  \begin{aligned}
+    \text{Regime 1 (Random Split):}\ &\mathrm{Acc} = 74.07\%,\ \mathrm{Macro\text{-}F1} = 0.7435,\ \mathrm{MCC} = +0.6803\ (1.02\ \text{ms/prot}), \\
+    \text{Regime 2 (Zero-Family-Overlap):}\ &\mathrm{Acc} = 46.74\%,\ \mathrm{Macro\text{-}F1} = 0.4839,\ \mathrm{MCC} = +0.3908\ (0.71\ \text{ms/prot}), \\
+    \text{5-Fold Family-Grouped CV:}\ &\mathrm{Acc} = 44.33\%,\ \mathrm{Macro\text{-}F1} = 0.4325\ (95\%\ \mathrm{CI}:\ [0.3648, 0.5001]), \\
+    &\mathrm{MCC} = +0.3177\ (95\%\ \mathrm{CI}:\ [0.1963, 0.4391]).
+  \end{aligned}
+\]
+
+Beyond establishing a strong, reproducible CPU baseline, our dual-regime ablation quantifies the exact mechanics of homology leakage in compression-based bioinformatics: pure byte-level and reduced-alphabet dictionaries excel when family motifs recur, whereas multi-scale physicochemical spectral subspaces sustain remote generalization when family overlap is zero---and fusing both orthogonal representations yields consistent, sub-millisecond gains across both regimes.
+
+% ==================== SECTION 5: DATA & CODE AVAILABILITY ====================
+\section*{Data, Code, and Reproducibility Availability}
+
+All computational artifacts required to reproduce every table, figure, and statistical metric in this study are archived in the accompanying Zenodo release package (\path{Pirolo2026_Chimera_PhysChem_v1_Zenodo_Package.zip}):
+\begin{itemize}
+  \item \textbf{Standalone Reference Library} (\path{chimera_physchem.py}): Self-contained, scikit-learn-compatible Python implementation of \texttt{ChimeraPhysChemClassifier} implementing Algorithm~1 verbatim (dual-alphabet translation, TF-IDF + truncated SVD, 7 biophysical descriptors, class-specific ZStandard dictionary training, and standardized logistic fusion).
+  \item \textbf{End-to-End Verification Notebook} (\path{notebooks/Chimera_PhysChem_HomologyFree_Audit_Colab.ipynb}): Executable Google Colab CPU notebook that downloads the reviewed UniProtKB/Swiss-Prot sequences, constructs both random and zero-family-overlap splits, runs all eight ablation models including the shuffled-label control, and exports raw metrics.
+  \item \textbf{Verified Benchmark Records} (\path{data/chimera_physchem_results_v1.csv}, \path{data/chimera_physchem_5fold_cv_v1.csv}, \path{data/chimera_physchem_perclass_fold5_v1.csv}): Complete tabular outputs of the eight-model ablation, five-fold family-grouped cross-validation, and per-class Fold~5 evaluation.
+  \item \textbf{Manuscript Source} (\path{latex/}): Complete \LaTeX{} source and figures (\path{fig0_chimera_architecture.jpg}, \path{fig1_chimera_ablation.pdf}, and \path{fig2_pareto_latency_gain.pdf}).
+\end{itemize}
+
+% ==================== REFERENCES ====================
+\begin{thebibliography}{8}
+
+\bibitem{UniProt2023}
+The UniProt Consortium.
+UniProt: the Universal Protein Knowledgebase in 2023.
+\textit{Nucleic Acids Research}, 51(D1):D523--D531, 2023.
+\href{https://doi.org/10.1093/nar/gkac1052}{doi:10.1093/nar/gkac1052}.
+
+\bibitem{Dong2006}
+Q.~Dong, S.~Zhou, and J.~Guan.
+Application of latent semantic analysis to protein remote homology detection.
+\textit{Bioinformatics}, 22(3):285--290, 2006.
+\href{https://doi.org/10.1093/bioinformatics/bti801}{doi:10.1093/bioinformatics/bti801}.
+
+\bibitem{Cilibrasi2005}
+R.~Cilibrasi and P.~M.~B.~Vitányi.
+Clustering by compression.
+\textit{IEEE Transactions on Information Theory}, 51(4):1523--1545, 2005.
+\href{https://doi.org/10.1109/TIT.2005.844059}{doi:10.1109/TIT.2005.844059}.
+
+\bibitem{Jiang2023}
+Z.~Jiang, M.~Yang, M.~Tsirlin, R.~Tang, Y.~Dai, and J.~Lin.
+``Low-Resource'' Text Classification: A Parameter-Free Classification Method with Compressors.
+In \textit{Findings of the Association for Computational Linguistics: ACL 2023}, pp.~6810--6828, 2023.
+\href{https://doi.org/10.18653/v1/2023.findings-acl.426}{doi:10.18653/v1/2023.findings-acl.426}.
+
+\bibitem{Murphy2000}
+L.~R.~Murphy, A.~Wallqvist, and R.~M.~Levy.
+Simplified amino acid alphabets for protein fold recognition and implications for folding.
+\textit{Protein Engineering}, 13(3):149--152, 2000.
+\href{https://doi.org/10.1093/protein/13.3.149}{doi:10.1093/protein/13.3.149}.
+
+\bibitem{Kyte1982}
+J.~Kyte and R.~F.~Doolittle.
+A simple method for displaying the hydropathic character of a protein.
+\textit{Journal of Molecular Biology}, 157(1):105--132, 1982.
+\href{https://doi.org/10.1016/0022-2836(82)90515-0}{doi:10.1016/0022-2836(82)90515-0}.
+
+\bibitem{Collet2016}
+Y.~Collet and M.~Kucherawy.
+Zstandard Compression and the \texttt{application/zstd} Media Type.
+\textit{IETF RFC 8878}, 2021 (algorithm introduced 2016).
+\href{https://doi.org/10.17487/RFC8878}{doi:10.17487/RFC8878}.
+
+\bibitem{Pedregosa2011}
+F.~Pedregosa, G.~Varoquaux, A.~Gramfort, V.~Michel, B.~Thirion, O.~Grisel, M.~Blondel, P.~Prettenhofer, R.~Weiss, V.~Dubourg, J.~Vanderplas, A.~Passos, D.~Cournapeau, M.~Brucher, M.~Perrot, and É.~Duchesnay.
+Scikit-learn: Machine Learning in Python.
+\textit{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+
+\end{thebibliography}
+
+% ==================== LICENSING & PRIOR ART NOTICE ====================
+\vspace{10pt}
+\hrule height 0.4pt
+\vspace{6pt}
+{\footnotesize\color{slate}
+\textbf{Licensing and Prior Art Notice.}
+The accompanying reference software (\path{chimera_physchem.py}) and verification notebook are licensed under the \textbf{PolyForm Noncommercial License 1.0.0} (\href{https://polyformproject.org/licenses/noncommercial/1.0.0}{https://polyformproject.org/licenses/noncommercial/1.0.0}), independently of the manuscript text license. Commercial use, redistribution in commercial products, or proprietary integration requires written authorization from the author (\href{mailto:lctrnc1@gmail.com}{lctrnc1@gmail.com}). Public release of this manuscript and software formally establishes defensive prior art for dual-alphabet (canonical 20-AA and reduced physicochemical) class-specific ZStandard compression dictionaries fused with multi-scale physicochemical truncated SVD for alignment-free protein classification.
+}
+
+\end{document}
