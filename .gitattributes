@@ -1,0 +1,6 @@
+*.csv linguist-vendored
+*.tex linguist-vendored
+**/*.tex linguist-vendored
+*.txt linguist-vendored
+*.py linguist-detectable
+*.cpp linguist-detectable
